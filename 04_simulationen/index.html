@@ -86,6 +86,7 @@
 <header>
   <div class="wrap">
     <h1>🎲 Zufallsexperiment-Simulator</h1>
+    <p>Baue ein mehrstufiges Zufallsexperiment mit bis zu 20 Schritten (Urnenmodell mit oder ohne Zurücklegen), lass den Computer es oft durchführen und vergleiche mit der Theorie.</p>
     <span class="chip">Mathematik · Jahrgangsstufe 10 · Gymnasium Bayern · Baumdiagramm &amp; Pfadregeln</span>
   </div>
 </header>
@@ -106,15 +107,18 @@
   <div class="row" id="modeBtns" role="group" aria-label="Art des Urnenmodells">
     <button class="seg" data-m="mit" onclick="setMode('mit')">🔁 Mit Zurücklegen</button>
     <button class="seg" data-m="ohne" onclick="setMode('ohne')">➡ Ohne Zurücklegen</button>
+    <button class="seg" data-m="ziege" onclick="setMode('ziege')">🐐 Ziegenproblem</button>
   </div>
   <p class="muted" id="modeHelp" style="margin:2px 0 0"></p>
 
+  <div id="stepsBox">
   <h3 style="margin-top:14px" id="stepsQ">Wie viele Schritte hat dein Zufallsexperiment?</h3>
   <div class="row" role="group" aria-label="Anzahl der Schritte">
     <input id="nst" type="number" min="1" max="20" step="1" value="2" style="width:90px" oninput="onStepsInput(this.value)" onchange="stepsChange(this)" aria-label="Anzahl der Schritte (1 bis 20)">
     <span class="row" id="nstBtns" style="margin:0"></span>
   </div>
   <p class="muted" style="margin:2px 0 0" id="stepsHelp"></p>
+  </div>
 </section>
 
 <!-- ===================== Wahrscheinlichkeiten ===================== -->
@@ -127,6 +131,16 @@
       <label><input type="checkbox" id="sameChk" onchange="toggleSame(this.checked)"><b>Alle Schritte haben dieselben Wahrscheinlichkeiten</b> (gleiche Urne wie in Schritt 1) – das spart Tipparbeit bei vielen Schritten.</label>
     </div>
     <div id="stages"></div>
+  </div>
+
+  <div id="introZiege" class="hidden">
+    <p style="margin-top:0"><b>Das Ziegenproblem</b> (Monty-Hall-Problem): Hinter <b>einer</b> von drei Türen steht ein <b>Auto</b>, hinter den anderen beiden je eine <b>Ziege</b>. Du wählst <b>Tür 1</b>. Der Moderator weiß, wo das Auto steht, und öffnet eine <i>andere</i> Tür, hinter der eine <b>Ziege</b> steht. Dann darf man bei Tür 1 <b>bleiben</b> oder zur letzten geschlossenen Tür <b>wechseln</b>.</p>
+    <div class="box" style="margin:8px 0"><b>Der Baum hat 2 Schritte:</b>
+      <ol style="margin:4px 0 0 18px;padding:0">
+        <li>Hinter welcher Tür steht das Auto? Jede Tür hat die Wahrscheinlichkeit <b>1/3</b>.</li>
+        <li>Welche Tür öffnet der Moderator? Steht das Auto hinter Tür 1, kann er Tür 2 oder Tür 3 öffnen (je <b>1/2</b>). Steht es hinter Tür 2 oder 3, <b>muss</b> er die jeweils andere Ziegentür öffnen (<b>1</b>).</li>
+      </ol></div>
+    <p class="muted" style="margin:0">Die Wahrscheinlichkeiten sind hier schon eingetragen. Starte die Simulation und prüfe, ob „Wechseln“ wirklich besser ist als „Bleiben“.</p>
   </div>
 
   <div id="introOhne" class="hidden">
@@ -182,6 +196,11 @@
       <button class="ghost" onclick="downloadCsv()">⬇ Als CSV speichern</button>
       <span id="copyMsg" class="muted"></span>
     </div>
+  </section>
+
+  <section id="strategySection" class="hidden">
+    <h2>🚪 Bleiben oder wechseln?</h2>
+    <div id="strategyBox"></div>
   </section>
 
   <section id="distSection" class="hidden">
@@ -255,6 +274,7 @@ const EXAMPLES = {
               urn: { names: ['Lieblingssong','Anderer Song'], counts: ['3','7'] } },
   los:      { mode: 'ohne', label: 'Auslosen: 3 Personen aus der Klasse (12 Mädchen, 13 Jungen)', runs: 5000, draws: 3,
               urn: { names: ['Mädchen','Junge'], counts: ['12','13'] } },
+  ziege:    { mode: 'ziege', label: 'Ziegenproblem (Monty Hall): 3 Türen, 1 Auto, 2 Ziegen', runs: 1000 },
   ziehen20: { mode: 'ohne', label: '20 Kugeln ziehen (Urne mit 10 roten und 20 blauen Kugeln)', runs: 2000, draws: 20,
               urn: { names: ['Rot','Blau'], counts: ['10','20'] } }
 };
@@ -337,6 +357,19 @@ function setMode(m){
   showMsg([]);
 }
 function renderMode(){
+  const zg = state.mode === 'ziege';
+  document.getElementById('stepsBox').classList.toggle('hidden', zg);
+  document.getElementById('introZiege').classList.toggle('hidden', !zg);
+  if (zg){
+    state.n = 2;
+    document.querySelectorAll('#modeBtns button').forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === 'ziege'));
+    document.getElementById('introMit').classList.add('hidden');
+    document.getElementById('introOhne').classList.add('hidden');
+    document.getElementById('modeHelp').textContent = 'Die zweite Stufe hängt von der ersten ab: Der Moderator öffnet nie die Autotür und nie deine Tür – die Wahrscheinlichkeiten sind bedingt.';
+    document.getElementById('h2b').textContent = '② Die Türen und der Moderator';
+    updateLeafInfo();
+    return;
+  }
   const mit = state.mode === 'mit';
   document.querySelectorAll('#modeBtns button').forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === state.mode));
   document.getElementById('introMit').classList.toggle('hidden', !mit);
@@ -379,8 +412,11 @@ function onStepsInput(v){
   if (n >= 1 && n <= MAXSTAGES) setStageCount(n);
 }
 function stepsChange(el){
+  /* Beim Verlassen des Feldes nur dann neu zeichnen, wenn sich wirklich etwas ändert –
+     sonst würde ein Klick in das nächste Eingabefeld die Karten neu aufbauen und die Eingabe verschlucken. */
   const n = parseInt(el.value, 10);
-  setStageCount(isNaN(n) ? state.n : n);
+  const target = isNaN(n) ? state.n : Math.max(1, Math.min(MAXSTAGES, n));
+  if (target !== state.n) setStageCount(target);
   el.value = state.n;
 }
 function toggleSame(checked){
@@ -570,6 +606,7 @@ function countOhne(rem, depth){                       // Folgen der Länge depth
   return f(rem.slice(), depth);
 }
 function pathCountDepth(M, d){
+  if (M.mode === 'ziege') return d >= 2 ? 4 : 3;
   if (M.mode === 'mit'){ let n = 1; for (let s = 0; s < d; s++) n *= M.stages[s].names.length; return n; }
   return countOhne(M.colors.map(c => c.count), d);
 }
@@ -583,7 +620,8 @@ function partialDepth(M){                             // wie viele Schritte pass
 function updateLeafInfo(){
   const el = document.getElementById('leafInfo');
   let n = null;
-  if (state.mode === 'mit'){
+  if (state.mode === 'ziege') n = 4;
+  else if (state.mode === 'mit'){
     if (sameActive()) n = Math.pow(state.stages[0].k, state.n);
     else { n = 1; state.stages.forEach(st => n *= st.k); }
   } else {
@@ -605,7 +643,9 @@ function loadExample(key){
   if (!key) return;
   const ex = EXAMPLES[key];
   state.mode = ex.mode;
-  if (ex.mode === 'mit'){
+  if (ex.mode === 'ziege'){
+    state.n = 2;
+  } else if (ex.mode === 'mit'){
     state.n = ex.steps || ex.stages.length;
     state.stages = [];
     for (let s = 0; s < state.n; s++){
@@ -629,6 +669,7 @@ function loadExample(key){
    ===================================================================== */
 function buildModel(){
   const errors = [];
+  if (state.mode === 'ziege') return { ok: true, errors: [], mode: 'ziege', L: 2 };
   if (state.mode === 'mit'){
     const same = sameActive();
     let stages = [];
@@ -682,8 +723,25 @@ function makeTrie(M, capArg){
     });
     return node;
   }
+  function buildZiege(){
+    const root = newNode();
+    const T = ['Tür 1', 'Tür 2', 'Tür 3'];
+    const third = mk(1, 3), half = mk(1, 2), one = mk(1, 1);
+    const opens = [[[1, half], [2, half]], [[2, one]], [[1, one]]];   // Auto hinter Tür 1 / 2 / 3 -> mögliche Moderator-Türen
+    for (let a = 0; a < 3; a++){
+      const an = 'Auto: ' + T[a], nodeA = newNode();
+      addChild(root, a, an, third, nodeA);
+      if (cap < 2){ makeLeaf(nodeA, [an], [third], third); continue; }
+      opens[a].forEach(o => {
+        const mn = 'Öffnet: ' + T[o[0]], f = o[1];
+        addChild(nodeA, o[0], mn, f, makeLeaf(newNode(), [an, mn], [third, f], mul(third, f)));
+      });
+    }
+    return root;
+  }
   let root;
-  if (M.mode === 'mit') root = buildMit(0, [], [], { n: 1, d: 1 });
+  if (M.mode === 'ziege') root = buildZiege();
+  else if (M.mode === 'mit') root = buildMit(0, [], [], { n: 1, d: 1 });
   else root = buildOhne(0, M.colors.map(c => c.count), M.total, [], [], { n: 1, d: 1 });
   (function prep(node){                               // Auswahlwahrscheinlichkeiten für die Simulation
     if (node.leaf >= 0) return;
@@ -789,6 +847,12 @@ function run(){
    ===================================================================== */
 /* Beschreibung des Urnenmodells (mit / ohne Zurücklegen) */
 function urnModelHtml(M){
+  if (M.mode === 'ziege'){
+    return '<p style="margin:0 0 6px"><span class="badge ohne">Ohne Zurücklegen (abhängige Stufen)</span></p>'
+      + '<div class="urnbox"><b>1. Schritt:</b> Aus einer Urne mit <b>3 Kugeln</b> (1 × „Auto“, 2 × „Ziege“), die den Türen 1, 2 und 3 entsprechen, wird die Tür mit dem Auto ausgelost: jede Tür 1/3.'
+      + '<ul><li><b>2. Schritt:</b> Der Moderator öffnet eine Ziegentür, die weder deine Tür 1 noch die Autotür ist. Diese Kugel wird <b>nicht zurückgelegt</b> – sie ist „weg“. Deshalb hängt der 2. Schritt vom 1. ab (1/2 oder 1).</li>'
+      + '<li>Man darf also nicht einfach „2 Türen übrig → je 1/2“ rechnen: Die Türen sind <b>nicht gleich wahrscheinlich</b>, weil der Moderator sein Wissen benutzt.</li></ul></div>';
+  }
   if (M.mode === 'ohne'){
     const parts = M.colors.map(c => c.count + ' × „' + esc(c.name) + '“').join(', ');
     let h = '<p style="margin:0 0 6px"><span class="badge ohne">Ohne Zurücklegen</span></p>';
@@ -823,10 +887,11 @@ function render(){
   const { M, N, L } = last;
   document.getElementById('urnModel').innerHTML = urnModelHtml(M);
   document.getElementById('resInfo').textContent =
-    (M.mode === 'ohne' ? 'Ohne Zurücklegen' : 'Mit Zurücklegen') + ' · ' + L + (L === 1 ? ' Schritt' : ' Schritte') +
+    (M.mode === 'ziege' ? 'Ziegenproblem' : M.mode === 'ohne' ? 'Ohne Zurücklegen' : 'Mit Zurücklegen') + ' · ' + L + (L === 1 ? ' Schritt' : ' Schritte') +
     ' · ' + fmtN(last.total) + ' mögliche Ergebnisse · ' + fmtN(N) + ' Durchführungen';
   if (last.full) renderFull(); else renderCompact();
   setupDist();
+  renderStrategy();
 
   /* vollständige Ergebnisliste aller Durchführungen */
   const lines = new Array(N);
@@ -870,7 +935,9 @@ function renderFull(){
     '<li>' + (sumP.n === 1 && sumP.d === 1 ? '✅' : '⚠️') + ' Die Wahrscheinlichkeiten aller Pfade ergeben zusammen <b>' + fracStr(sumP) + '</b>.</li>' +
     '<li>' + (sumC === N ? '✅' : '⚠️') + ' Die absoluten Häufigkeiten ergeben zusammen <b>' + fmtN(sumC) + '</b> (= Anzahl der Durchführungen).</li>' +
     '<li>ℹ️ Größte Abweichung zwischen h und P: <b>' + hStr(dev) + '</b> beim Ergebnis (' + paths[devI].names.map(esc).join(', ') + ').</li>';
-  document.getElementById('reflect').innerHTML = M.mode === 'ohne'
+  document.getElementById('reflect').innerHTML = M.mode === 'ziege'
+    ? '💭 <b>Nachdenken:</b> Die Pfade „Auto: Tür 2“ und „Auto: Tür 3“ haben jeweils P = 1/3, die beiden Pfade mit „Auto: Tür 1“ nur je 1/6. Warum? Wieso ist es trotzdem <b>nicht</b> 50 : 50, nachdem der Moderator eine Tür geöffnet hat?'
+    : M.mode === 'ohne'
     ? '💭 <b>Nachdenken:</b> Warum ist die Wahrscheinlichkeit im 2. Schritt anders als im 1. Schritt? Wie würde sich der Baum ändern, wenn die Kugel jedes Mal zurückgelegt würde? Probiere es im Modus „Mit Zurücklegen“ aus und vergleiche die Ergebnisse.'
     : '💭 <b>Nachdenken:</b> Vergleiche die relativen Häufigkeiten h mit den Wahrscheinlichkeiten P. Starte die Simulation mehrmals und ändere die Anzahl der Durchführungen (10, 100, 1000, 100 000). Was beobachtest du?';
 }
@@ -997,9 +1064,31 @@ function distNames(){
   M.stages.forEach(st => st.names.forEach(n => { if (out.indexOf(n) < 0) out.push(n); }));
   return out;
 }
+function renderStrategy(){
+  const sec = document.getElementById('strategySection');
+  if (last.M.mode !== 'ziege'){ sec.classList.add('hidden'); return; }
+  sec.classList.remove('hidden');
+  const c = last.counts, N = last.N;
+  const stay = c[0] + c[1], sw = c[2] + c[3];
+  const rows = [
+    ['🔒 Bleiben (bei Tür 1)', 'Gewinn nur, wenn das Auto hinter Tür 1 steht: Pfade 1 und 2', '1/6 + 1/6 = 1/3', stay, 1/3],
+    ['🔁 Wechseln (zur anderen Tür)', 'Gewinn, wenn das Auto hinter Tür 2 oder 3 steht: Pfade 3 und 4', '1/3 + 1/3 = 2/3', sw, 2/3]
+  ];
+  let h = '<p style="margin-top:0">Du hast Tür 1 gewählt. <b>2. Pfadregel (Summe):</b> Die Wahrscheinlichkeiten der Pfade, die zum Gewinn führen, werden addiert.</p>'
+    + '<div class="scroll"><table class="res"><thead><tr><th>Strategie</th><th>Gewinnpfade</th><th class="r">P (Theorie)</th><th class="r">Gewinne</th><th class="r">h</th><th>Vergleich</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    const hh = r[3] / N;
+    h += '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td class="r">' + r[2] + ' ≈ ' + (r[4] * 100).toFixed(1).replace('.', ',') + ' %</td><td class="r">' + fmtN(r[3]) + ' von ' + fmtN(N) + '</td><td class="r">' + hStr(hh) + '</td>'
+      + '<td><div class="bar"><i style="width:' + (hh * 100).toFixed(2) + '%"></i><b style="left:' + (r[4] * 100).toFixed(2) + '%"></b></div></td></tr>';
+  });
+  h += '</tbody></table></div>'
+    + '<div class="note" style="margin-top:8px">' + (sw > stay ? '✅ In deiner Simulation hat „Wechseln“ öfter gewonnen.' : '⚠️ In deiner Simulation hat „Bleiben“ gleich oft oder öfter gewonnen – das ist bei wenigen Durchführungen möglich. Erhöhe die Anzahl der Durchführungen und simuliere noch einmal.')
+    + ' Wechseln gewinnt in <b>2 von 3</b> Fällen: Man verliert beim Wechseln nur, wenn man am Anfang schon die richtige Tür hatte (1/3).</div>';
+  document.getElementById('strategyBox').innerHTML = h;
+}
 function setupDist(){
   const sec = document.getElementById('distSection');
-  if (last.L < 2){ sec.classList.add('hidden'); return; }
+  if (last.L < 2 || last.M.mode === 'ziege'){ sec.classList.add('hidden'); return; }
   sec.classList.remove('hidden');
   const names = distNames(), sel = document.getElementById('distSel');
   sel.innerHTML = names.map(n => '<option value="' + esc(n) + '">„' + esc(n) + '“</option>').join('');
@@ -1097,7 +1186,7 @@ function downloadCsv(){
    ===================================================================== */
 (function init(){
   const sel = document.getElementById('exsel');
-  const groups = [['mit', 'Mit Zurücklegen'], ['ohne', 'Ohne Zurücklegen']];
+  const groups = [['mit', 'Mit Zurücklegen'], ['ohne', 'Ohne Zurücklegen'], ['ziege', 'Ziegenproblem']];
   groups.forEach(g => {
     const og = document.createElement('optgroup'); og.label = g[1];
     Object.keys(EXAMPLES).forEach(k => {
